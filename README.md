@@ -7,6 +7,18 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Comptes de démonstration
+
+Après `php artisan db:seed`, utilisez le mot de passe commun `password` :
+
+| Rôle | Adresse e-mail |
+| --- | --- |
+| Administrateur | `user1@test.com` |
+| Organisateur | `user2@test.com` ou `user3@test.com` |
+| Participant | `user4@test.com`, `user5@test.com` ou `user6@test.com` |
+
+Ces comptes sont réservés au développement et aux démonstrations. Modifiez-les ou supprimez-les avant la mise en production.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

@@ -13,45 +13,42 @@ class UserSeeder extends Seeder
 
     public function run(): void
     {
-        // Admin
-        User::create([
+        User::updateOrCreate(['email' => 'user1@test.com'], [
             'name' => 'Admin User',
             'email' => 'user1@test.com',
             'password' => Hash::make('password'),
             'role' => User::ROLE_ADMIN,
         ]);
 
-        // Organisateurs
-        User::create([
+        User::updateOrCreate(['email' => 'user2@test.com'], [
             'name' => 'Organisateur 1',
             'email' => 'user2@test.com',
             'password' => Hash::make('password'),
             'role' => User::ROLE_ORGANISATEUR,
         ]);
 
-        User::create([
+        User::updateOrCreate(['email' => 'user3@test.com'], [
             'name' => 'Organisateur 2',
             'email' => 'user3@test.com',
             'password' => Hash::make('password'),
             'role' => User::ROLE_ORGANISATEUR,
         ]);
 
-        // Participants
-        User::create([
+        User::updateOrCreate(['email' => 'user4@test.com'], [
             'name' => 'Participant 1',
             'email' => 'user4@test.com',
             'password' => Hash::make('password'),
             'role' => User::ROLE_PARTICIPANT,
         ]);
 
-        User::create([
+        User::updateOrCreate(['email' => 'user5@test.com'], [
             'name' => 'Participant 2',
             'email' => 'user5@test.com',
             'password' => Hash::make('password'),
             'role' => User::ROLE_PARTICIPANT,
         ]);
 
-        User::create([
+        User::updateOrCreate(['email' => 'user6@test.com'], [
             'name' => 'Participant 3',
             'email' => 'user6@test.com',
             'password' => Hash::make('password'),

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateMeetingRequest;
 use App\Models\Horaire;
 use App\Models\Meeting;
@@ -10,14 +9,14 @@ use App\Models\Reservation;
 use App\Models\RoomBooking;
 use App\Models\Salle;
 use App\Models\User;
+use App\Notifications\MeetingCreatedNotification;
 use App\Notifications\MeetingPublishedNotification;
 use App\Services\ConflictDetectionService;
 use App\Services\SlotScoringService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-
-
 
 class MeetingController extends Controller
 {
@@ -58,40 +57,36 @@ class MeetingController extends Controller
     {
         $user = $request->user();
 
-        // Le FormRequest gère déjà l'autorisation
         $validated = $request->validated();
 
-        // Créer la réunion
-        $meeting = Meeting::create([
-            'titre' => $validated['titre'],
-            'agenda' => $validated['agenda'] ?? null,
-            'organizer_id' => $user->id,
-            'duration_minutes' => $validated['duration_minutes'],
-            'salle_id' => $validated['salle_id'] ?? null,
-            'status' => Meeting::STATUS_DRAFT,
-        ]);
+        $meeting = DB::transaction(function () use ($validated, $user): Meeting {
+            $meeting = Meeting::create([
+                'titre' => $validated['titre'],
+                'agenda' => $validated['agenda'] ?? null,
+                'organizer_id' => $user->id,
+                'duration_minutes' => $validated['duration_minutes'],
+                'salle_id' => $validated['salle_id'] ?? null,
+                'status' => Meeting::STATUS_DRAFT,
+            ]);
 
-        // Ajouter les participants à la réunion
-        if (!empty($validated['members'])) {
-            $memberData = [];
-            foreach ($validated['members'] as $userId) {
-                // Éviter d'ajouter l'organisateur lui-même comme participant
-                if ($userId !== $user->id) {
-                    $memberData[$userId] = [
-                        'role' => 'required',
-                        'invite_status' => 'EN_ATTENTE',
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ];
-                }
-            }
-            
-            if (!empty($memberData)) {
-                $meeting->members()->attach($memberData);
-            }
-        }
+            $memberIds = collect($validated['members'])
+                ->map(fn ($memberId) => (int) $memberId)
+                ->reject(fn (int $memberId) => $memberId === $user->id)
+                ->unique();
 
-        return redirect()->route('dashboard')->with('success', 'Réunion créée avec succès. Vous pouvez maintenant ajouter des créneaux horaires.');
+            $meeting->members()->attach($memberIds->mapWithKeys(fn (int $memberId) => [
+                $memberId => ['role' => 'required', 'invite_status' => 'EN_ATTENTE'],
+            ])->all());
+
+            return $meeting;
+        });
+
+        $meeting->load(['organizer:id,name,email', 'salle:id,nom,localisation']);
+        $meeting->members()->get()->each(
+            fn (User $member) => $member->notify(new MeetingCreatedNotification($meeting)),
+        );
+
+        return redirect()->route('dashboard')->with('success', "La réunion \"{$meeting->titre}\" a été créée.");
     }
 
     public function publish(Meeting $meeting)
@@ -109,10 +104,10 @@ class MeetingController extends Controller
             ->map(function (Horaire $h) {
                 $debut = $h->debut_a ? (string) $h->debut_a : '';
                 $fin = $h->termine_a ? (string) $h->termine_a : '';
+
                 return trim("{$debut}-{$fin}");
             })
             ->filter(fn ($v) => $v !== '');
-
 
         // lien de vote
         $voteUrl = route('reunions.vote', $meeting);
@@ -160,7 +155,7 @@ class MeetingController extends Controller
             // Compter les votes par type
             $votes = Reservation::where('reunion_id', $meeting->id)
                 ->where('horaire_id', $h->id)
-                ->selectRaw("vote, COUNT(*) as count")
+                ->selectRaw('vote, COUNT(*) as count')
                 ->groupBy('vote')
                 ->pluck('count', 'vote');
 
@@ -263,8 +258,8 @@ class MeetingController extends Controller
         // le VoteController refuse déjà les votes si status !== EN_VOTE
 
         $message = 'Réunion confirmée avec succès.';
-        if (!empty($participantsWithConflict)) {
-            $message .= ' Attention : certains participants (' . implode(', ', $participantsWithConflict) . ') ont un conflit d\'horaire avec une autre réunion confirmée.';
+        if (! empty($participantsWithConflict)) {
+            $message .= ' Attention : certains participants ('.implode(', ', $participantsWithConflict).') ont un conflit d\'horaire avec une autre réunion confirmée.';
         }
 
         return redirect()->route('dashboard')
@@ -276,6 +271,8 @@ class MeetingController extends Controller
      */
     public function getUsers(Request $request)
     {
+        $this->authorize('create', Meeting::class);
+
         $query = User::where('id', '!=', auth()->id())
             ->orderBy('name');
 
@@ -284,7 +281,7 @@ class MeetingController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -295,4 +292,3 @@ class MeetingController extends Controller
         return response()->json($users);
     }
 }
-

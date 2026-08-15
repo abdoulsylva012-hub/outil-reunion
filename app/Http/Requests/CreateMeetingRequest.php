@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Meeting;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CreateMeetingRequest extends FormRequest
 {
@@ -12,13 +15,13 @@ class CreateMeetingRequest extends FormRequest
     public function authorize(): bool
     {
         // Vérifier que l'utilisateur est admin ou organisateur
-        return auth()->check() && in_array(auth()->user()->role, ['admin', 'organisateur'], true);
+        return $this->user()?->can('create', Meeting::class) ?? false;
     }
 
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
+     * @return array<string, ValidationRule|array|string>
      */
     public function rules(): array
     {
@@ -26,9 +29,9 @@ class CreateMeetingRequest extends FormRequest
             'titre' => ['required', 'string', 'max:255'],
             'agenda' => ['nullable', 'string', 'max:5000'],
             'duration_minutes' => ['required', 'integer', 'min:15', 'max:480'],
-            'salle_id' => ['nullable', 'integer', 'exists:salle,id'],
+            'salle_id' => ['nullable', 'integer', Rule::exists('salle', 'id')],
             'members' => ['required', 'array', 'min:1'],
-            'members.*' => ['integer', 'exists:users,id'],
+            'members.*' => ['integer', 'distinct', Rule::exists('users', 'id')],
         ];
     }
 

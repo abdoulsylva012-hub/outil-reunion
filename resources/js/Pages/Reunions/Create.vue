@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
@@ -9,7 +9,7 @@ const props = defineProps({
     salles: { type: Array, default: () => [] },
 });
 
-const form = ref({
+const form = useForm({
     titre: '',
     agenda: '',
     duration_minutes: 60,
@@ -17,8 +17,6 @@ const form = ref({
     members: [],
 });
 
-const errors = ref({});
-const processing = ref(false);
 const searchQuery = ref('');
 const filteredUsers = ref([]);
 const showUserDropdown = ref(false);
@@ -26,7 +24,7 @@ const showUserDropdown = ref(false);
 // Filtrer les utilisateurs disponibles (ceux pas encore sélectionnés)
 const availableUsers = computed(() => {
     return props.users.filter(
-        (user) => !form.value.members.some((m) => m.id === user.id)
+        (user) => !form.members.some((m) => m.id === user.id)
     );
 });
 
@@ -56,7 +54,7 @@ watch(searchQuery, async (newQuery) => {
                 const data = await response.json();
                 filteredUsers.value = data.filter(
                     (user) =>
-                        !form.value.members.some((m) => m.id === user.id)
+                        !form.members.some((m) => m.id === user.id)
                 );
             }
         } catch (error) {
@@ -66,8 +64,8 @@ watch(searchQuery, async (newQuery) => {
 });
 
 const addMember = (user) => {
-    if (!form.value.members.some((m) => m.id === user.id)) {
-        form.value.members.push({
+    if (!form.members.some((m) => m.id === user.id)) {
+        form.members.push({
             id: user.id,
             name: user.name,
             email: user.email,
@@ -80,7 +78,7 @@ const addMember = (user) => {
 };
 
 const removeMember = (userId) => {
-    form.value.members = form.value.members.filter((m) => m.id !== userId);
+    form.members = form.members.filter((m) => m.id !== userId);
     filteredUsers.value = availableUsers.value;
 };
 
@@ -96,43 +94,20 @@ const onBlurUserInput = () => {
 };
 
 const submit = () => {
-    processing.value = true;
-    errors.value = {};
-
-    // Validation locale d'abord
-    if (!form.value.titre.trim()) {
-        errors.value.titre = 'Le titre est requis.';
-    }
-    if (form.value.duration_minutes < 15 || form.value.duration_minutes > 480) {
-        errors.value.duration_minutes =
-            'La durée doit être entre 15 et 480 minutes.';
-    }
-    if (form.value.members.length === 0) {
-        errors.value.members =
-            'Vous devez sélectionner au moins un participant.';
-    }
-
-    if (Object.keys(errors.value).length > 0) {
-        processing.value = false;
-        return;
-    }
-
-    // Envoyer le formulaire
-    router.post('/reunions', {
-        titre: form.value.titre,
-        agenda: form.value.agenda || null,
-        duration_minutes: parseInt(form.value.duration_minutes),
-        salle_id: form.value.salle_id ? parseInt(form.value.salle_id) : null,
-        members: form.value.members.map((m) => m.id),
-    });
+    form.transform((data) => ({
+        ...data,
+        agenda: data.agenda || null,
+        salle_id: data.salle_id || null,
+        members: data.members.map((member) => member.id),
+    })).post(route('reunions.store'));
 };
 
 const isFormValid = computed(() => {
     return (
-        form.value.titre.trim() !== '' &&
-        form.value.duration_minutes >= 15 &&
-        form.value.duration_minutes <= 480 &&
-        form.value.members.length > 0
+        form.titre.trim() !== '' &&
+        form.duration_minutes >= 15 &&
+        form.duration_minutes <= 480 &&
+        form.members.length > 0
     );
 });
 
@@ -167,10 +142,10 @@ const durationOptions = computed(() => {
                                     id="titre"
                                     class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                                     placeholder="Ex: Réunion d'équipe"
-                                    :class="{ 'border-red-500': errors.titre }"
+                                    :class="{ 'border-red-500': form.errors.titre }"
                                 />
-                                <p v-if="errors.titre" class="mt-1 text-sm text-red-600">
-                                    {{ errors.titre }}
+                                <p v-if="form.errors.titre" class="mt-1 text-sm text-red-600">
+                                    {{ form.errors.titre }}
                                 </p>
                             </div>
 
@@ -197,14 +172,14 @@ const durationOptions = computed(() => {
                                     v-model.number="form.duration_minutes"
                                     id="duration_minutes"
                                     class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                                    :class="{ 'border-red-500': errors.duration_minutes }"
+                                    :class="{ 'border-red-500': form.errors.duration_minutes }"
                                 >
                                     <option v-for="duration in durationOptions" :key="duration" :value="duration">
                                         {{ duration }} minute{{ duration > 1 ? 's' : '' }}
                                     </option>
                                 </select>
-                                <p v-if="errors.duration_minutes" class="mt-1 text-sm text-red-600">
-                                    {{ errors.duration_minutes }}
+                                <p v-if="form.errors.duration_minutes" class="mt-1 text-sm text-red-600">
+                                    {{ form.errors.duration_minutes }}
                                 </p>
                             </div>
 
@@ -267,7 +242,7 @@ const durationOptions = computed(() => {
                                         placeholder="Rechercher un participant par nom ou email..."
                                         @focus="onFocusUserInput"
                                         @blur="onBlurUserInput"
-                                        :class="{ 'border-red-500': errors.members }"
+                                    :class="{ 'border-red-500': form.errors.members }"
                                     />
 
                                     <!-- Dropdown de résultats -->
@@ -300,8 +275,8 @@ const durationOptions = computed(() => {
                                     </div>
                                 </div>
 
-                                <p v-if="errors.members" class="mt-1 text-sm text-red-600">
-                                    {{ errors.members }}
+                                <p v-if="form.errors.members" class="mt-1 text-sm text-red-600">
+                                    {{ form.errors.members }}
                                 </p>
                             </div>
 
@@ -309,10 +284,10 @@ const durationOptions = computed(() => {
                             <div class="flex gap-3 pt-6 border-t">
                                 <button
                                     type="submit"
-                                    :disabled="!isFormValid || processing"
+                                    :disabled="!isFormValid || form.processing"
                                     class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 active:bg-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    <span v-if="processing" class="mr-2">
+                                    <span v-if="form.processing" class="mr-2">
                                         <svg
                                             class="animate-spin h-4 w-4"
                                             xmlns="http://www.w3.org/2000/svg"
@@ -337,12 +312,12 @@ const durationOptions = computed(() => {
                                     Créer la Réunion
                                 </button>
 
-                                <a
-                                    href="/dashboard"
+                                <Link
+                                    :href="route('dashboard')"
                                     class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700 active:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition ease-in-out duration-150"
                                 >
                                     Annuler
-                                </a>
+                                </Link>
                             </div>
                         </form>
                     </div>

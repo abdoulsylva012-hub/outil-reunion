@@ -1,12 +1,13 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function () {
-    return Inertia::render('Welcome', [
+    return Inertia::render('Home', [
         'canLogin' => Route::has('login'),
         'canRegister' => Route::has('register'),
         'laravelVersion' => Application::VERSION,
@@ -14,10 +15,9 @@ Route::get('/', function () {
     ]);
 });
 
-Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
+Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
-
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -39,10 +39,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/salles/{salle}/edit', [RoomController::class, 'edit'])->name('salles.edit');
 });
 
+use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\IcsController;
 use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\VoteController;
-use App\Http\Controllers\IcsController;
-use App\Http\Controllers\AttachmentController;
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/reunions/create', [MeetingController::class, 'create'])->name('reunions.create');
@@ -55,7 +55,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/reunions/{meeting}/confirm', [MeetingController::class, 'confirmPage'])->name('reunions.confirm.page');
     Route::post('/reunions/{meeting}/confirm', [MeetingController::class, 'confirm'])->name('reunions.confirm');
     Route::get('/reunions/{meeting}/download-ics', [IcsController::class, 'download'])->name('reunions.download-ics');
-    
+
     // Attachments
     Route::get('/reunions/{meeting}/attachments', [AttachmentController::class, 'index'])->name('attachments.index');
     Route::post('/reunions/{meeting}/attachments', [AttachmentController::class, 'store'])->name('attachments.store');
@@ -72,5 +72,3 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 });
 
 require __DIR__.'/auth.php';
-
-

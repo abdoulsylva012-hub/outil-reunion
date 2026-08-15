@@ -1,0 +1,14 @@
+{
+    "agents": [
+        "codex"
+    ],
+    "cloud": true,
+    "skills": [
+        "infer-conventions",
+        "laravel-best-practices",
+        "pest-testing",
+        "inertia-vue-development",
+        "tailwindcss-development",
+        "deploying-laravel-cloud"
+    ]
+}

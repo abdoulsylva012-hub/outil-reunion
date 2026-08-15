@@ -15,7 +15,9 @@ class AttachmentController extends Controller
      * Configuration des uploads
      */
     private const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+
     private const ALLOWED_EXTENSIONS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
+
     private const ALLOWED_MIME_TYPES = [
         'application/pdf',
         'application/msword',
@@ -27,7 +29,7 @@ class AttachmentController extends Controller
     /**
      * Vérifie les permissions de l'utilisateur sur la réunion
      */
-    private function authorize(Meeting $meeting): void
+    private function authorizeAttachmentAccess(Meeting $meeting): void
     {
         $user = auth()->user();
         abort_unless($user, 403);
@@ -44,14 +46,14 @@ class AttachmentController extends Controller
      */
     public function store(Request $request, Meeting $meeting): JsonResponse
     {
-        $this->authorize($meeting);
+        $this->authorizeAttachmentAccess($meeting);
 
         $request->validate([
             'file' => [
                 'required',
                 'file',
-                'max:' . (self::MAX_FILE_SIZE / 1024), // convertir en KB pour Laravel
-                'mimes:' . implode(',', self::ALLOWED_EXTENSIONS),
+                'max:'.(self::MAX_FILE_SIZE / 1024), // convertir en KB pour Laravel
+                'mimes:'.implode(',', self::ALLOWED_EXTENSIONS),
             ],
         ]);
 
@@ -59,7 +61,7 @@ class AttachmentController extends Controller
 
         // Vérifier le type MIME
         $mimeType = $file->getMimeType();
-        if (!in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
+        if (! in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
             return response()->json([
                 'error' => 'Type de fichier non autorisé.',
                 'allowed' => self::ALLOWED_EXTENSIONS,
@@ -68,11 +70,11 @@ class AttachmentController extends Controller
 
         // Créer le chemin de stockage
         $directory = "attachments/reunion-{$meeting->id}";
-        $filename = time() . '_' . $file->getClientOriginalName();
-        $path = $directory . '/' . $filename;
+        $filename = time().'_'.$file->getClientOriginalName();
+        $path = $directory.'/'.$filename;
 
         // Stocker le fichier
-        if (!Storage::disk('public')->putFileAs($directory, $file, $filename)) {
+        if (! Storage::disk('public')->putFileAs($directory, $file, $filename)) {
             return response()->json([
                 'error' => 'Erreur lors du téléchargement du fichier.',
             ], 500);
@@ -138,7 +140,7 @@ class AttachmentController extends Controller
      */
     public function index(Meeting $meeting): JsonResponse
     {
-        $this->authorize($meeting);
+        $this->authorizeAttachmentAccess($meeting);
 
         $attachments = $meeting->attachments()
             ->orderByDesc('created_at')
